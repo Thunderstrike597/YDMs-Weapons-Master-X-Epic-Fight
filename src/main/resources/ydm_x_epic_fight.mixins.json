@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.kenji.ydm_weapon_master_x_epic_fight.mixins",
+  "compatibilityLevel": "JAVA_8",
+  "refmap": "ydm_x_epic_fight.refmap.json",
+  "mixins": [
+    "HumanoidItemLayerMixin"
+  ],
+  "client": [
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}
