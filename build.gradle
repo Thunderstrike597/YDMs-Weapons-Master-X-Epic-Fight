@@ -73,7 +73,7 @@ minecraft {
     runs {
         // applies to all the run configs below
         configureEach {
-            workingDirectory project.file('run')
+            workingDirectory file("${projectDir}/run")
 
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
@@ -202,6 +202,8 @@ tasks.named('jar', Jar).configure {
                     "Implementation-Vendor"   : mod_authors,
                     "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")])
     }
+
+    archiveBaseName = "${epic_fight_version}-WeaponMaster-X-EpicFight-Forge"
 
     // This is the preferred method to reobfuscate your jar file
     finalizedBy 'reobfJar'

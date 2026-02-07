@@ -11,6 +11,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import yesman.epicfight.config.ClientConfig;
+import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 
@@ -47,9 +49,10 @@ public class HumanoidItemLayerMixin<T extends LivingEntity, M extends HumanoidMo
         // Check if the player has Epic Fight capability
         player.getCapability(EpicFightCapabilities.CAPABILITY_ENTITY).ifPresent(cap -> {
             if (cap instanceof PlayerPatch<?> patch) {
-                if(patch.isEpicFightMode()) {
+                if(patch.isEpicFightMode() && ClientConfig.enableOriginalModel)
                     ci.cancel();
-                }
+                if(!ClientConfig.enableOriginalModel)
+                    ci.cancel();
             }
         });
     }

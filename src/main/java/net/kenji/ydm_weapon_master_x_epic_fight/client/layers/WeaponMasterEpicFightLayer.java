@@ -23,6 +23,7 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.patched.layer.ModelRenderLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
+import yesman.epicfight.model.armature.HumanoidArmature;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 
 @OnlyIn(Dist.CLIENT)
@@ -134,26 +135,28 @@ public class WeaponMasterEpicFightLayer extends ModelRenderLayer<
 
             ItemStack stack = player.getInventory().getItem(slot);
             if (stack.isEmpty()) continue;
+            if(stack.getItem() instanceof TieredItem && !(stack.getItem() instanceof Equipable)) {
 
-            renderHotbarItem(
-                    patch,
-                    player,
-                    stack,
-                    slot,
-                    poseStack,
-                    buffer,
-                    currentLightLevel,
-                    poses,
-                    bodyattachment,
-                    slotPositions,
-                    slotRotations,
-                    scale,
-                    moveTypes,
-                    selectedSlot,
-                    shieldAt,
-                    bannerAt,
-                    toggleSlots
-            );
+                renderHotbarItem(
+                        patch,
+                        player,
+                        stack,
+                        slot,
+                        poseStack,
+                        buffer,
+                        currentLightLevel,
+                        poses,
+                        bodyattachment,
+                        slotPositions,
+                        slotRotations,
+                        scale,
+                        moveTypes,
+                        selectedSlot,
+                        shieldAt,
+                        bannerAt,
+                        toggleSlots
+                );
+            }
         }
     }
 
@@ -454,8 +457,8 @@ public class WeaponMasterEpicFightLayer extends ModelRenderLayer<
                 case "body" -> "Torso";
                 case "rarm", "rightarm" -> "Arm_R";
                 case "larm", "leftarm" -> "Arm_L";
-                case "rleg", "rightleg" -> "Leg_R";
-                case "lleg", "leftleg" -> "Leg_L";
+                case "rleg", "rightleg" -> "Thigh_R";
+                case "lleg", "leftleg" -> "Thigh_L";
                 default -> "Chest";
             };
 
