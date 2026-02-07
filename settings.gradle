@@ -15,4 +15,4 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
 }
 
-rootProject.name = 'ydms-weapon-master-x-epic-fight'
+rootProject.name = 'ydms-weapon-master-x-epic-fight-20.9.7'

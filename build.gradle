@@ -73,7 +73,7 @@ minecraft {
     runs {
         // applies to all the run configs below
         configureEach {
-            workingDirectory project.file('run')
+            workingDirectory file("${projectDir}/run")
 
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
@@ -159,8 +159,7 @@ dependencies {
     // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-forge-api:${jei_version}")
     // runtimeOnly fg.deobf("mezz.jei:jei-${mc_version}-forge:${jei_version}")
     implementation fg.deobf("curse.maven:ydms-weapon-master-608235:5022313")
-    implementation fg.deobf("curse.maven:epic-fight-mod-405076:7554560")
-    // Example mod dependency using a mod jar from ./libs with a flat dir repository
+    implementation fg.deobf("curse.maven:epic-fight-mod-405076:6145747")    // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
     // The group id is ignored when searching -- in this case, it is "blank"
     // implementation fg.deobf("blank:coolmod-${mc_version}:${coolmod_version}")
@@ -202,6 +201,8 @@ tasks.named('jar', Jar).configure {
                     "Implementation-Vendor"   : mod_authors,
                     "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")])
     }
+
+    archiveBaseName = "${epic_fight_version}-WeaponMaster-X-EpicFight-Forge"
 
     // This is the preferred method to reobfuscate your jar file
     finalizedBy 'reobfJar'
