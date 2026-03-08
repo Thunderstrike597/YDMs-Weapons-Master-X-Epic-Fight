@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import yesman.epicfight.api.client.model.MeshProvider;
@@ -53,6 +54,10 @@ public class WeaponMasterEpicFightLayer extends ModelRenderLayer<
             float partialTicks,
             float ageInTicks
     ) {
+        if(ModList.get().isLoaded("epic_fight_combat_hotbar"))return;
+        if(ModList.get().isLoaded("woh"))return;
+
+
         int currentLightLevel = LevelRenderer.getLightColor(
                 player.level(),
                 player.blockPosition()
