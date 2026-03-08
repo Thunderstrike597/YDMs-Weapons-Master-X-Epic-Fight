@@ -16,14 +16,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import yesman.epicfight.api.client.model.Meshes;
+import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 import yesman.epicfight.client.renderer.patched.layer.ModelRenderLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
-import yesman.epicfight.model.armature.HumanoidArmature;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 
 @OnlyIn(Dist.CLIENT)
@@ -35,8 +35,8 @@ public class WeaponMasterEpicFightLayer extends ModelRenderLayer<
         HumanoidMesh
         > {
 
-    public WeaponMasterEpicFightLayer() {
-        super(Meshes.BIPED);
+    public WeaponMasterEpicFightLayer(AssetAccessor<HumanoidMesh> mesh) {
+        super(mesh);
     }
 
     @Override
@@ -53,6 +53,10 @@ public class WeaponMasterEpicFightLayer extends ModelRenderLayer<
             float partialTicks,
             float ageInTicks
     ) {
+        if(ModList.get().isLoaded("epic_fight_combat_hotbar"))return;
+        if(ModList.get().isLoaded("woh"))return;
+
+
         int currentLightLevel = LevelRenderer.getLightColor(
                 player.level(),
                 player.blockPosition()

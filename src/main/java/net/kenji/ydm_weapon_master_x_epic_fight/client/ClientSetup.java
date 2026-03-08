@@ -24,7 +24,7 @@ public class ClientSetup {
         // Register the Epic Fight compatible layer for YDM's Weapon Master
         PatchedEntityRenderer renderer = event.get(EntityType.PLAYER);
         if (renderer instanceof PPlayerRenderer playerRenderer) {
-            playerRenderer.addCustomLayer(new WeaponMasterEpicFightLayer());
+            playerRenderer.addCustomLayer(new WeaponMasterEpicFightLayer(playerRenderer.getDefaultMesh()));
         }
     }
 

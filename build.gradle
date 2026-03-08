@@ -160,6 +160,12 @@ dependencies {
     // runtimeOnly fg.deobf("mezz.jei:jei-${mc_version}-forge:${jei_version}")
     implementation fg.deobf("curse.maven:ydms-weapon-master-608235:5022313")
     implementation fg.deobf("curse.maven:epic-fight-mod-405076:7554560")
+    implementation fg.deobf("curse.maven:epic-fight-weapons-of-harmony-1419501:7651766")
+    implementation fg.deobf("curse.maven:epicfight-resurrection-1151542:6931390")
+    implementation fg.deobf("curse.maven:weapons-of-miracles-epicfight-918614:7517612")
+
+
+    implementation fg.deobf("curse.maven:epic-fight-combat-hotbar-1461210:7717714")
     // Example mod dependency using a mod jar from ./libs with a flat dir repository
     // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
     // The group id is ignored when searching -- in this case, it is "blank"
