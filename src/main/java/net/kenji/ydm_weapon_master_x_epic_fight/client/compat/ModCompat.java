@@ -1,6 +1,6 @@
 package net.kenji.ydm_weapon_master_x_epic_fight.client.compat;
 
-import net.kenji.ydm_weapon_master_x_epic_fight.client.compat.combat_hotbar.layers.WeaponMasterEpicFightCompatLayer;
+import net.kenji.ydm_weapon_master_x_epic_fight.client.compat.combat_hotbar.layers.WeaponMasterEpicFightHotbarLayer;
 import net.kenji.ydm_weapon_master_x_epic_fight.client.compat.weapons_of_harmony.layers.WeaponMasterWohHolsterLayer;
 import net.kenji.ydm_weapon_master_x_epic_fight.client.compat.woh_combat_hotbar.layers.WohHotbarCompatLayer;
 import net.minecraft.world.entity.EntityType;
@@ -48,7 +48,7 @@ public class ModCompat {
             // Register the Epic Fight compatible layer for YDM's Weapon Master
             PatchedEntityRenderer renderer = event.get(EntityType.PLAYER);
             if (renderer instanceof PPlayerRenderer playerRenderer) {
-                playerRenderer.addCustomLayer(new WeaponMasterEpicFightCompatLayer(playerRenderer.getDefaultMesh()));
+                playerRenderer.addCustomLayer(new WeaponMasterEpicFightHotbarLayer(playerRenderer.getDefaultMesh()));
             }
         }
     }
@@ -71,7 +71,6 @@ public class ModCompat {
             PatchedEntityRenderer renderer = event.get(EntityType.PLAYER);
             if (renderer instanceof PPlayerRenderer playerRenderer) {
                 playerRenderer.addCustomLayer(new WohHotbarCompatLayer(playerRenderer.getDefaultMesh()));
-                playerRenderer.addCustomLayer(new WeaponMasterWohHolsterLayer(playerRenderer.getDefaultMesh()));
 
             }
         }

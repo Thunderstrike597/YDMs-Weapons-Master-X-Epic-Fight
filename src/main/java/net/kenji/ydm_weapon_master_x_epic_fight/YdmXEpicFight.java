@@ -2,6 +2,7 @@ package net.kenji.ydm_weapon_master_x_epic_fight;
 
 import com.minecraftserverzone.weaponmaster.WeaponMasterMod;
 import com.mojang.logging.LogUtils;
+import net.kenji.woh.WohConfigClient;
 import net.kenji.ydm_weapon_master_x_epic_fight.client.compat.ModCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
@@ -51,6 +52,9 @@ public class YdmXEpicFight {
         // Register ourselves for server and other game events we are interested in
         MinecraftForge.EVENT_BUS.register(this);
         ModCompat.Init();
+
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ConfigClient.SPEC, "WeaponMaster-X-EpicFight-Client.toml");
+
         // Register our mod's ForgeConfigSpec so that Forge can create and load the config file for us
     }
 

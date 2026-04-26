@@ -8,6 +8,7 @@
     "HumanoidItemLayerMixin"
   ],
   "client": [
+    "RenderShieldMixin"
   ],
   "injectors": {
     "defaultRequire": 1

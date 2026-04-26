@@ -3,13 +3,20 @@ package net.kenji.ydm_weapon_master_x_epic_fight.client.compat.woh_combat_hotbar
 import com.minecraftserverzone.weaponmaster.itemlayers.HumanoidItemLayer;
 import com.minecraftserverzone.weaponmaster.setup.configs.ConfigHolder;
 import com.minecraftserverzone.weaponmaster.setup.events_on_client.ClientOnlyForgeSetup;
+import com.minecraftserverzone.weaponmaster.setup.playerdata.IPlayerData;
+import com.minecraftserverzone.weaponmaster.setup.playerdata.PlayerData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.kenji.epic_fight_combat_hotbar.capability.ModCapabilities;
+import net.kenji.woh.item.custom.base.HolsterShieldBase;
 import net.kenji.woh.item.custom.base.HolsterWeaponBase;
+import net.kenji.ydm_weapon_master_x_epic_fight.ConfigClient;
+import net.kenji.ydm_weapon_master_x_epic_fight.client.api.ShieldRenderManager;
+import net.kenji.ydm_weapon_master_x_epic_fight.client.compat.combat_hotbar.CombatHotbarCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -19,13 +26,23 @@ import net.minecraft.world.item.*;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
+import org.jline.utils.Log;
 import org.joml.Matrix4f;
 import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.client.mesh.HumanoidMesh;
+import yesman.epicfight.client.renderer.patched.item.RenderShield;
 import yesman.epicfight.client.renderer.patched.layer.ModelRenderLayer;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
+import yesman.epicfight.world.capabilities.item.CapabilityItem;
+import yesman.epicfight.world.capabilities.item.WeaponCapability;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @OnlyIn(Dist.CLIENT)
 public class WohHotbarCompatLayer extends ModelRenderLayer<
@@ -39,7 +56,6 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
     public WohHotbarCompatLayer(AssetAccessor<HumanoidMesh> mesh) {
         super(mesh);
     }
-
     @Override
     protected void renderLayer(
             AbstractClientPlayerPatch<AbstractClientPlayer> patch,
@@ -55,52 +71,96 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
             float ageInTicks
     ) {
         player.getCapability(ModCapabilities.COMBAT_HOTBAR).ifPresent((handler) -> {
+            // Guard for other players — bail out if PlayerData hasn't fully synced yet
+            if (!(player instanceof LocalPlayer)) {
+                PlayerData data = ((IPlayerData) player).getPlayerData();
+                if (data == null
+                        || data.inventory == null || data.inventory.length < 9
+                        || data.toggleSlots == null || data.toggleSlots.length < 10
+                        || data.mover == null || data.positions == null
+                        || data.rotations == null || data.scale == null) return;
+            }
+
             int currentLightLevel = LevelRenderer.getLightColor(
-                    player.level(),
-                    player.blockPosition()
-            );
+                    player.level(), player.blockPosition());
 
-            // Get YDM config data
-            String[] moveSlots = ClientOnlyForgeSetup.slotMover.split("_");
-            String[][] moveTypes = new String[][]{
-                    moveSlots[0].split(";"), moveSlots[1].split(";"), moveSlots[2].split(";"),
-                    moveSlots[3].split(";"), moveSlots[4].split(";"), moveSlots[5].split(";"),
-                    moveSlots[6].split(";"), moveSlots[7].split(";"), moveSlots[8].split(";"),
-                    moveSlots[9].split(";"), moveSlots[10].split(";"), moveSlots[11].split(";"),
-                    moveSlots[12].split(";")
-            };
+            boolean isLocalPlayer = player instanceof LocalPlayer;
 
-            int[] slotPositions = ClientOnlyForgeSetup.slotPositions;
-            int[] slotRotations = ClientOnlyForgeSetup.slotRotations;
-            int[] scale = ClientOnlyForgeSetup.scale;
+            // --- Resolve config data ---
+            String[] moveSlots;
+            int[] slotPositions, slotRotations, scale, toggleSlots;
+            String slotAttachmentRaw;
+            int selectedSlot;
 
-            String[] bodyattachments = ClientOnlyForgeSetup.slotAttachment.split(",");
+            if (isLocalPlayer) {
+                moveSlots         = ClientOnlyForgeSetup.slotMover.split("_");
+                slotPositions     = ClientOnlyForgeSetup.slotPositions;
+                slotRotations     = ClientOnlyForgeSetup.slotRotations;
+                scale             = ClientOnlyForgeSetup.scale;
+                slotAttachmentRaw = ClientOnlyForgeSetup.slotAttachment;
+                selectedSlot      = player.getInventory().selected;
+                toggleSlots       = new int[]{
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[0].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[1].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[2].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[3].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[4].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[5].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[6].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[7].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[8].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[9].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[10].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[11].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[12].get() ? 1 : 0,
+                        (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[13].get() ? 1 : 0
+                };
+            } else {
+                // Safe to read — guard above already verified all fields
+                PlayerData data = ((IPlayerData) player).getPlayerData();
+                moveSlots         = data.mover.split("_");
+                slotPositions     = data.positions;
+                slotRotations     = data.rotations;
+                scale             = data.scale;
+                slotAttachmentRaw = data.slotAttachments;
+                selectedSlot      = data.selectedSlot;
+                toggleSlots       = data.toggleSlots;
+            }
+
+            // --- Parse shared config ---
+            String[][] moveTypes = new String[13][];
+            for (int i = 0; i < 13; i++) moveTypes[i] = moveSlots[i].split(";");
+
             String[][] bodyattachment = new String[14][2];
-            for (int i = 0; i < 14 && i < bodyattachments.length; ++i) {
+            String[] bodyattachments = slotAttachmentRaw.split(",");
+            for (int i = 0; i < 14 && i < bodyattachments.length; i++) {
                 String[] parts = bodyattachments[i].split("-");
                 bodyattachment[i][0] = parts.length > 0 ? parts[0] : "body";
                 bodyattachment[i][1] = parts.length > 1 ? parts[1] : "body";
             }
 
-            int[] toggleSlots = new int[]{
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[0].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[1].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[2].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[3].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[4].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[5].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[6].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[7].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[8].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[9].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[10].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[11].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[12].get() ? 1 : 0,
-                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[13].get() ? 1 : 0
-            };
+            // --- Resolve items ---
+            List<ItemStack> hotbarItems = new ArrayList<>();
+            if (isLocalPlayer) {
+                for (int i = 0; i < 9; i++)
+                    hotbarItems.add(player.getInventory().getItem(i));
+                for (int i = 0; i < handler.getSlots(); i++)
+                    hotbarItems.add(handler.getStackInSlot(i));
 
+            }  else {
+                PlayerData data = ((IPlayerData) player).getPlayerData();
+                for (int i = 0; i < 9; i++)
+                    hotbarItems.add(data.inventory[i] != null ? data.inventory[i] : ItemStack.EMPTY);
 
-            int selectedSlot = player.getInventory().selected;
+                // Try reading the capability directly — only works if your cap syncs to clients
+                player.getCapability(ModCapabilities.COMBAT_HOTBAR).ifPresent(otherHandler -> {
+                    for (int i = 0; i < otherHandler.getSlots(); i++)
+                        hotbarItems.add(otherHandler.getStackInSlot(i));
+                });
+                // Pad to 4 slots if cap wasn't present
+                while (hotbarItems.size() < 13)
+                    hotbarItems.add(ItemStack.EMPTY);
+            }
 
             // Find shield and banner slots - CHECK BOTH HOTBAR AND COMBATHOTBAR
             int shieldAt = -1;
@@ -108,7 +168,7 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
 
             // Check regular hotbar (slots 0-4)
             for (int i = 0; i < 5; ++i) {
-                ItemStack stack = player.getInventory().getItem(i);
+                ItemStack stack = hotbarItems.get(i);
                 if (stack.getItem() instanceof ShieldItem && shieldAt == -1) {
                     shieldAt = i;
                 }
@@ -129,25 +189,36 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
             }
             // Render banner
             if (bannerAt != -1 && selectedSlot != bannerAt && toggleSlots[10] == 1) {
-                ItemStack bannerStack = player.getInventory().getItem(bannerAt);
+                ItemStack bannerStack = hotbarItems.get(bannerAt);
                 renderBanner(patch, player, bannerStack, poseStack, buffer, currentLightLevel, poses,
                         bodyattachment, slotPositions, slotRotations, scale, moveTypes,
                         selectedSlot, shieldAt, bannerAt, toggleSlots);
             }
 
+            if(ConfigClient.ALT_SHIELD_HOLSTER.get())
+                shieldAt = 45;
             // Render shield
-            if (shieldAt != -1 && selectedSlot != shieldAt && toggleSlots[9] == 1) {
-                ItemStack shieldStack = player.getInventory().getItem(shieldAt);
-                renderShieldItem(patch, player, shieldStack, poseStack, buffer, currentLightLevel, poses,
-                        bodyattachment, slotPositions, slotRotations, scale, moveTypes,
-                        selectedSlot, shieldAt, bannerAt, toggleSlots);
+            if ((shieldAt != -1 && selectedSlot != shieldAt && toggleSlots[9] == 1) || shieldAt == 45) {
+
+                if(!ConfigClient.ALT_SHIELD_HOLSTER.get()) {
+                    ItemStack shieldStack = hotbarItems.get(shieldAt);
+                    renderShieldItem(patch, player, shieldStack, poseStack, buffer, currentLightLevel, poses,
+                            bodyattachment, slotPositions, slotRotations, scale, moveTypes,
+                            selectedSlot, shieldAt, bannerAt, toggleSlots);
+                }
+                else if(player.getOffhandItem().getItem() instanceof ShieldItem){
+                    ItemStack shieldStack = player.getOffhandItem();
+                    renderShieldItem(patch, player, shieldStack, poseStack, buffer, currentLightLevel, poses,
+                            bodyattachment, slotPositions, slotRotations, scale, moveTypes,
+                            selectedSlot, shieldAt, bannerAt, toggleSlots);
+                }
             }
 
             for (int slot = 0; slot < 5; slot++) {
                 if (slot == selectedSlot || slot == shieldAt || slot == bannerAt) continue;
                 if (toggleSlots[slot] == 0) continue;
 
-                ItemStack stack = player.getInventory().getItem(slot);
+                ItemStack stack = hotbarItems.get(slot);
                 if (stack.isEmpty()) continue;
                 if(stack.getItem() instanceof HolsterWeaponBase) continue;
                 if (stack.getItem() instanceof TieredItem && !(stack.getItem() instanceof Equipable)) {
@@ -161,22 +232,25 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
 
             // CombatHotbar (slots 5-8)
             for (int combatSlot = 0; combatSlot < 4; combatSlot++) {
-                int slot = combatSlot + 5; // Map to YDM slots 5-8
-                if (slot == selectedSlot || slot == shieldAt || slot == bannerAt) continue;
-                if (toggleSlots[slot] == 0) continue;
+                // Use YDM slots 5-8 only if they're actually configured/enabled
+                int ydmSlot = combatSlot + 5;
 
-                ItemStack stack = handler.getStackInSlot(combatSlot); // GET FROM COMBATHOTBAR
+                // Bounds check before touching any arrays
+                if (ydmSlot >= toggleSlots.length || ydmSlot >= slotPositions.length / 3) continue;
+                if (toggleSlots[ydmSlot] == 0) continue;
+                if (ydmSlot == shieldAt || ydmSlot == bannerAt) continue;
+
+                ItemStack stack = hotbarItems.get(combatSlot + 9);
                 if (stack.isEmpty()) continue;
-                if(stack.getItem() instanceof HolsterWeaponBase) continue;
+                if (stack.getItem() instanceof HolsterWeaponBase) continue;
+                if (stack.getItem() == player.getMainHandItem().getItem()) continue;
 
-                if (stack.getItem() != player.getMainHandItem().getItem()) {
-                    if (stack.getItem() instanceof TieredItem && !(stack.getItem() instanceof Equipable)) {
-                        renderHotbarItem(
-                                patch, player, stack, slot, poseStack, buffer, currentLightLevel,
-                                poses, bodyattachment, slotPositions, slotRotations, scale,
-                                moveTypes, selectedSlot, shieldAt, bannerAt, toggleSlots
-                        );
-                    }
+                if (stack.getItem() instanceof TieredItem && !(stack.getItem() instanceof Equipable)) {
+                    renderHotbarItem(
+                            patch, player, stack, ydmSlot, poseStack, buffer, currentLightLevel,
+                            poses, bodyattachment, slotPositions, slotRotations, scale,
+                            moveTypes, selectedSlot, shieldAt, bannerAt, toggleSlots
+                    );
                 }
             }
         });
@@ -272,6 +346,9 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
             int bannerAt,
             int[] toggleSlots
     ) {
+        if(shieldStack.getItem() instanceof HolsterShieldBase)
+            return;
+
         int slot = 9;
         poseStack.pushPose();
         try {
@@ -284,13 +361,13 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
 
             // Apply config position
             poseStack.translate(
-                    (float)(slotPositions[27] + add[0]) / 100.0F,
-                    (float)(slotPositions[28] + add[1]) / 100.0F,
-                    (float)(slotPositions[29] + add[2]) / 100.0F
+                    (float) (slotPositions[27] + add[0]) / 100.0F,
+                    (float) (slotPositions[28] + add[1]) / 100.0F,
+                    (float) (slotPositions[29] + add[2]) / 100.0F
             );
 
             // Apply movement based on other items
-            float moveBy2 = (float)hasItems(player, moveTypes, slot, selectedSlot, shieldAt, bannerAt, toggleSlots) * 0.042F;
+            float moveBy2 = (float) hasItems(player, moveTypes, slot, selectedSlot, shieldAt, bannerAt, toggleSlots) * 0.042F;
             move(poseStack, moveTypes, slot, moveBy2);
             float moveBy = hasEquipments(player, moveTypes, slot) ? 0.038F : 0.0F;
             move(poseStack, moveTypes, slot, moveBy);
@@ -298,28 +375,32 @@ public class WohHotbarCompatLayer extends ModelRenderLayer<
             poseStack.translate(0.0F, 0.0F, 0.015);
 
             // Apply config rotations
-            poseStack.mulPose(Axis.XP.rotationDegrees((float)(slotRotations[27] + add[3])));
-            poseStack.mulPose(Axis.YP.rotationDegrees((float)(slotRotations[28] + add[4])));
-            poseStack.mulPose(Axis.ZP.rotationDegrees((float)(slotRotations[29] + add[5])));
+            poseStack.mulPose(Axis.XP.rotationDegrees((float) (slotRotations[27] + add[3])));
+            poseStack.mulPose(Axis.YP.rotationDegrees((float) (slotRotations[28] + add[4])));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((float) (slotRotations[29] + add[5])));
 
             // Apply shield-specific transform
             poseStack.translate(0.3F, 0.7, 0.5F);
-            float scalePlus = ((float)scale[9] + 0.001F + (float)add[6]) / 100.0F;
+            float scalePlus = ((float) scale[9] + 0.001F + (float) add[6]) / 100.0F;
             float f = 0.6F;
             poseStack.scale(f + scalePlus, f + scalePlus, f + scalePlus);
             poseStack.translate(-0.25F, -0.375F, -0.625F);
             poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
 
-            Minecraft.getInstance().getItemRenderer().renderStatic(
-                    shieldStack,
-                    ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
-                    light,
-                    OverlayTexture.NO_OVERLAY,
-                    poseStack,
-                    buffer,
-                    player.level(),
-                    0
-            );
+            boolean shouldRenderShield = ShieldRenderManager.shouldRenderShieldMap.getOrDefault(player.getUUID(), true);
+
+                if (!ConfigClient.ALT_SHIELD_HOLSTER.get() || !shouldRenderShield) {
+                    Minecraft.getInstance().getItemRenderer().renderStatic(
+                            shieldStack,
+                            ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                            light,
+                            OverlayTexture.NO_OVERLAY,
+                            poseStack,
+                            buffer,
+                            player.level(),
+                            0
+                    );
+                }
         } finally {
             poseStack.popPose();
         }

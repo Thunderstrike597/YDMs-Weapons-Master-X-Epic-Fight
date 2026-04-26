@@ -3,12 +3,18 @@ package net.kenji.ydm_weapon_master_x_epic_fight.client.compat.weapons_of_harmon
 import com.minecraftserverzone.weaponmaster.itemlayers.HumanoidItemLayer;
 import com.minecraftserverzone.weaponmaster.setup.configs.ConfigHolder;
 import com.minecraftserverzone.weaponmaster.setup.events_on_client.ClientOnlyForgeSetup;
+import com.minecraftserverzone.weaponmaster.setup.playerdata.IPlayerData;
+import com.minecraftserverzone.weaponmaster.setup.playerdata.PlayerData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.kenji.woh.item.custom.base.HolsterShieldBase;
 import net.kenji.woh.item.custom.base.HolsterWeaponBase;
+import net.kenji.ydm_weapon_master_x_epic_fight.ConfigClient;
+import net.kenji.ydm_weapon_master_x_epic_fight.client.api.ShieldRenderManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -54,57 +60,90 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
             float ageInTicks
     ) {
 
+        // Guard for other players — bail out if PlayerData hasn't fully synced yet
+        if (!(player instanceof LocalPlayer)) {
+            PlayerData data = ((IPlayerData) player).getPlayerData();
+            if (data == null
+                    || data.inventory == null || data.inventory.length < 9
+                    || data.toggleSlots == null || data.toggleSlots.length < 10
+                    || data.mover == null || data.positions == null
+                    || data.rotations == null || data.scale == null) return;
+        }
+
         int currentLightLevel = LevelRenderer.getLightColor(
-                player.level(),
-                player.blockPosition()
-        );
+                player.level(), player.blockPosition());
 
-        // Get YDM config data
-        String[] moveSlots = ClientOnlyForgeSetup.slotMover.split("_");
-        String[][] moveTypes = new String[][]{
-                moveSlots[0].split(";"), moveSlots[1].split(";"), moveSlots[2].split(";"),
-                moveSlots[3].split(";"), moveSlots[4].split(";"), moveSlots[5].split(";"),
-                moveSlots[6].split(";"), moveSlots[7].split(";"), moveSlots[8].split(";"),
-                moveSlots[9].split(";"), moveSlots[10].split(";"), moveSlots[11].split(";"),
-                moveSlots[12].split(";")
-        };
+        boolean isLocalPlayer = player instanceof LocalPlayer;
 
-        int[] slotPositions = ClientOnlyForgeSetup.slotPositions;
-        int[] slotRotations = ClientOnlyForgeSetup.slotRotations;
-        int[] scale = ClientOnlyForgeSetup.scale;
+        // --- Resolve config data ---
+        String[] moveSlots;
+        int[] slotPositions, slotRotations, scale, toggleSlots;
+        String slotAttachmentRaw;
+        int selectedSlot;
 
-        String[] bodyattachments = ClientOnlyForgeSetup.slotAttachment.split(",");
+        if (isLocalPlayer) {
+            moveSlots         = ClientOnlyForgeSetup.slotMover.split("_");
+            slotPositions     = ClientOnlyForgeSetup.slotPositions;
+            slotRotations     = ClientOnlyForgeSetup.slotRotations;
+            scale             = ClientOnlyForgeSetup.scale;
+            slotAttachmentRaw = ClientOnlyForgeSetup.slotAttachment;
+            selectedSlot      = player.getInventory().selected;
+            toggleSlots       = new int[]{
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[0].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[1].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[2].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[3].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[4].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[5].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[6].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[7].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[8].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[9].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[10].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[11].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[12].get() ? 1 : 0,
+                    (Boolean) ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[13].get() ? 1 : 0
+            };
+        } else {
+            // Safe to read — guard above already verified all fields
+            PlayerData data = ((IPlayerData) player).getPlayerData();
+            moveSlots         = data.mover.split("_");
+            slotPositions     = data.positions;
+            slotRotations     = data.rotations;
+            scale             = data.scale;
+            slotAttachmentRaw = data.slotAttachments;
+            selectedSlot      = data.selectedSlot;
+            toggleSlots       = data.toggleSlots;
+        }
+
+        // --- Parse shared config ---
+        String[][] moveTypes = new String[13][];
+        for (int i = 0; i < 13; i++) moveTypes[i] = moveSlots[i].split(";");
+
         String[][] bodyattachment = new String[14][2];
-        for(int i = 0; i < 14 && i < bodyattachments.length; ++i) {
+        String[] bodyattachments = slotAttachmentRaw.split(",");
+        for (int i = 0; i < 14 && i < bodyattachments.length; i++) {
             String[] parts = bodyattachments[i].split("-");
             bodyattachment[i][0] = parts.length > 0 ? parts[0] : "body";
             bodyattachment[i][1] = parts.length > 1 ? parts[1] : "body";
         }
 
-        int[] toggleSlots = new int[]{
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[0].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[1].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[2].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[3].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[4].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[5].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[6].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[7].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[8].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[9].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[10].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[11].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[12].get() ? 1 : 0,
-                (Boolean)ConfigHolder.COMMON.TOGGLE_SLOT_MODEL[13].get() ? 1 : 0
-        };
-
-        int selectedSlot = player.getInventory().selected;
+        // --- Resolve items ---
+        ItemStack[] hotbarItems = new ItemStack[9];
+        if (isLocalPlayer) {
+            for (int i = 0; i < 9; i++)
+                hotbarItems[i] = player.getInventory().getItem(i);
+        } else {
+            PlayerData data = ((IPlayerData) player).getPlayerData();
+            for (int i = 0; i < 9; i++)
+                hotbarItems[i] = data.inventory[i] != null ? data.inventory[i] : ItemStack.EMPTY;
+        }
 
         // Find shield and banner slots
         int shieldAt = -1;
         int bannerAt = -1;
         for(int i = 0; i < 9; ++i) {
-            ItemStack stack = player.getInventory().getItem(i);
+            ItemStack stack = hotbarItems[i];
             if (stack.getItem() instanceof ShieldItem && shieldAt == -1) {
                 shieldAt = i;
             }
@@ -115,18 +154,30 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
 
         // Render banner
         if (bannerAt != -1 && selectedSlot != bannerAt && toggleSlots[10] == 1) {
-            ItemStack bannerStack = player.getInventory().getItem(bannerAt);
+            ItemStack bannerStack = hotbarItems[bannerAt];
             renderBanner(patch, player, bannerStack, poseStack, buffer, currentLightLevel, poses,
                     bodyattachment, slotPositions, slotRotations, scale, moveTypes,
                     selectedSlot, shieldAt, bannerAt, toggleSlots);
         }
 
+
+        if(ConfigClient.ALT_SHIELD_HOLSTER.get())
+            shieldAt = 45;
         // Render shield
-        if (shieldAt != -1 && selectedSlot != shieldAt && toggleSlots[9] == 1) {
-            ItemStack shieldStack = player.getInventory().getItem(shieldAt);
-            renderShieldItem(patch, player, shieldStack, poseStack, buffer, currentLightLevel, poses,
-                    bodyattachment, slotPositions, slotRotations, scale, moveTypes,
-                    selectedSlot, shieldAt, bannerAt, toggleSlots);
+        if ((shieldAt != -1 && selectedSlot != shieldAt && toggleSlots[9] == 1) || shieldAt == 45) {
+
+            if(!ConfigClient.ALT_SHIELD_HOLSTER.get()) {
+                ItemStack shieldStack = hotbarItems[shieldAt];
+                renderShieldItem(patch, player, shieldStack, poseStack, buffer, currentLightLevel, poses,
+                        bodyattachment, slotPositions, slotRotations, scale, moveTypes,
+                        selectedSlot, shieldAt, bannerAt, toggleSlots);
+            }
+            else if(player.getOffhandItem().getItem() instanceof ShieldItem){
+                ItemStack shieldStack = player.getOffhandItem();
+                renderShieldItem(patch, player, shieldStack, poseStack, buffer, currentLightLevel, poses,
+                        bodyattachment, slotPositions, slotRotations, scale, moveTypes,
+                        selectedSlot, shieldAt, bannerAt, toggleSlots);
+            }
         }
 
         // Render items in hotbar slots (excluding selected, shield, and banner)
@@ -134,7 +185,7 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
             if (slot == selectedSlot || slot == shieldAt || slot == bannerAt) continue;
             if (toggleSlots[slot] == 0) continue;
 
-            ItemStack stack = player.getInventory().getItem(slot);
+            ItemStack stack = hotbarItems[slot];
             if (stack.isEmpty()) continue;
             if(stack.getItem() instanceof HolsterWeaponBase) continue;
 
@@ -251,6 +302,8 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
             int bannerAt,
             int[] toggleSlots
     ) {
+        if(shieldStack.getItem() instanceof HolsterShieldBase)
+            return;
         int slot = 9;
         poseStack.pushPose();
         try {
@@ -263,13 +316,13 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
 
             // Apply config position
             poseStack.translate(
-                    (float)(slotPositions[27] + add[0]) / 100.0F,
-                    (float)(slotPositions[28] + add[1]) / 100.0F,
-                    (float)(slotPositions[29] + add[2]) / 100.0F
+                    (float) (slotPositions[27] + add[0]) / 100.0F,
+                    (float) (slotPositions[28] + add[1]) / 100.0F,
+                    (float) (slotPositions[29] + add[2]) / 100.0F
             );
 
             // Apply movement based on other items
-            float moveBy2 = (float)hasItems(player, moveTypes, slot, selectedSlot, shieldAt, bannerAt, toggleSlots) * 0.042F;
+            float moveBy2 = (float) hasItems(player, moveTypes, slot, selectedSlot, shieldAt, bannerAt, toggleSlots) * 0.042F;
             move(poseStack, moveTypes, slot, moveBy2);
             float moveBy = hasEquipments(player, moveTypes, slot) ? 0.038F : 0.0F;
             move(poseStack, moveTypes, slot, moveBy);
@@ -277,28 +330,32 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
             poseStack.translate(0.0F, 0.0F, 0.015);
 
             // Apply config rotations
-            poseStack.mulPose(Axis.XP.rotationDegrees((float)(slotRotations[27] + add[3])));
-            poseStack.mulPose(Axis.YP.rotationDegrees((float)(slotRotations[28] + add[4])));
-            poseStack.mulPose(Axis.ZP.rotationDegrees((float)(slotRotations[29] + add[5])));
+            poseStack.mulPose(Axis.XP.rotationDegrees((float) (slotRotations[27] + add[3])));
+            poseStack.mulPose(Axis.YP.rotationDegrees((float) (slotRotations[28] + add[4])));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((float) (slotRotations[29] + add[5])));
 
             // Apply shield-specific transform
             poseStack.translate(0.3F, 0.7, 0.5F);
-            float scalePlus = ((float)scale[9] + 0.001F + (float)add[6]) / 100.0F;
+            float scalePlus = ((float) scale[9] + 0.001F + (float) add[6]) / 100.0F;
             float f = 0.6F;
             poseStack.scale(f + scalePlus, f + scalePlus, f + scalePlus);
             poseStack.translate(-0.25F, -0.375F, -0.625F);
             poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
 
-            Minecraft.getInstance().getItemRenderer().renderStatic(
-                    shieldStack,
-                    ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
-                    light,
-                    OverlayTexture.NO_OVERLAY,
-                    poseStack,
-                    buffer,
-                    player.level(),
-                    0
-            );
+            boolean shouldRenderShield = ShieldRenderManager.shouldRenderShieldMap.getOrDefault(player.getUUID(), true);
+
+            if(!ConfigClient.ALT_SHIELD_HOLSTER.get() || !shouldRenderShield) {
+                Minecraft.getInstance().getItemRenderer().renderStatic(
+                        shieldStack,
+                        ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                        light,
+                        OverlayTexture.NO_OVERLAY,
+                        poseStack,
+                        buffer,
+                        player.level(),
+                        0
+                );
+            }
         } finally {
             poseStack.popPose();
         }
@@ -371,7 +428,6 @@ public class WeaponMasterWohHolsterLayer extends ModelRenderLayer<
             } else {
                 applyDefaultTransform(poseStack);
             }
-
             Minecraft.getInstance().getItemRenderer().renderStatic(
                     stack,
                     ctx,
